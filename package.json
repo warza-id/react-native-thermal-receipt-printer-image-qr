@@ -1,6 +1,6 @@
 {
   "name": "@warza/react-native-thermal-printer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Warza fork of react-native-thermal-receipt-printer-image-qr with native CoreBluetooth BLE support for iOS/iPadOS and Android stability fixes",
   "publishConfig": {
     "access": "public"

@@ -54,6 +54,8 @@ typedef void (^RNBLEStateReadyBlock)(BOOL ready, NSString * _Nullable errorCode)
 // Connection state
 @property (nonatomic, strong, nullable) CBPeripheral *connectingPeripheral;
 @property (nonatomic, strong, nullable) CBPeripheral *connectedPeripheral;
+@property (nonatomic, strong, nullable) CBPeripheral *disconnectingPeripheral;
+@property (nonatomic, strong, nullable) CBPeripheral *pendingReconnectAfterDisconnect;
 @property (nonatomic, strong, nullable) CBCharacteristic *writeCharacteristic;
 @property (nonatomic, assign) CBCharacteristicWriteType writeType;
 @property (nonatomic, assign) NSUInteger connectToken;
@@ -593,7 +595,20 @@ RCT_EXPORT_METHOD(closeConn) {
     self.fallbackWriteChar = nil;
 
     NSUInteger token = ++self.connectToken;
-    [self.centralManager connectPeripheral:peripheral options:nil];
+
+    // If this exact peripheral is still finishing an async cancelPeripheralConnection,
+    // wait for didDisconnectPeripheral before calling connectPeripheral so CoreBluetooth
+    // does not deliver the stale disconnect event against our new connection attempt.
+    if (peripheral.state == CBPeripheralStateDisconnecting ||
+        (peripheral == self.disconnectingPeripheral && peripheral.state != CBPeripheralStateDisconnected)) {
+        self.pendingReconnectAfterDisconnect = peripheral;
+    } else {
+        if (peripheral == self.disconnectingPeripheral) {
+            self.disconnectingPeripheral = nil;
+        }
+        self.pendingReconnectAfterDisconnect = nil;
+        [self.centralManager connectPeripheral:peripheral options:nil];
+    }
 
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kConnectTimeoutSeconds * NSEC_PER_SEC)),
@@ -604,6 +619,8 @@ RCT_EXPORT_METHOD(closeConn) {
         }
         CBPeripheral *timedOut = s.connectingPeripheral;
         s.connectingPeripheral = nil;
+        s.pendingReconnectAfterDisconnect = nil;
+        s.disconnectingPeripheral = timedOut;
         [s.centralManager cancelPeripheralConnection:timedOut];
         [s failPendingConnectionWithError:@"KONEKSI_PRINTER_TIMEOUT"];
     });
@@ -639,6 +656,7 @@ RCT_EXPORT_METHOD(closeConn) {
 
 - (void)failPendingConnectionWithError:(NSString *)errorMessage {
     self.connectingPeripheral = nil;
+    self.pendingReconnectAfterDisconnect = nil;
     self.quickScanTargetUUID = nil;
     self.pendingServiceDiscoveryCount = 0;
     self.bestKnownWriteChar = nil;
@@ -657,11 +675,19 @@ RCT_EXPORT_METHOD(closeConn) {
     [self failAllQueuedWritesWithError:@"PRINTER_NOT_CONNECTED"];
 
     if (self.connectingPeripheral && self.centralManager) {
-        [self.centralManager cancelPeripheralConnection:self.connectingPeripheral];
+        CBPeripheral *prev = self.connectingPeripheral;
+        if (prev.state != CBPeripheralStateDisconnected) {
+            self.disconnectingPeripheral = prev;
+            [self.centralManager cancelPeripheralConnection:prev];
+        }
         [self failPendingConnectionWithError:@"CONNECTION_CANCELLED"];
     }
     if (self.connectedPeripheral && self.centralManager) {
-        [self.centralManager cancelPeripheralConnection:self.connectedPeripheral];
+        CBPeripheral *prev = self.connectedPeripheral;
+        if (prev.state != CBPeripheralStateDisconnected) {
+            self.disconnectingPeripheral = prev;
+            [self.centralManager cancelPeripheralConnection:prev];
+        }
     }
     self.connectedPeripheral = nil;
     self.writeCharacteristic = nil;
@@ -1021,7 +1047,19 @@ didFailToConnectPeripheral:(CBPeripheral *)peripheral
 - (void)centralManager:(CBCentralManager *)central
 didDisconnectPeripheral:(CBPeripheral *)peripheral
                  error:(nullable NSError *)error {
-    if (peripheral == self.connectingPeripheral) {
+    BOOL wasIntentionalDisconnect = (peripheral == self.disconnectingPeripheral);
+    if (wasIntentionalDisconnect) {
+        self.disconnectingPeripheral = nil;
+    }
+
+    // Resume a deferred reconnect that was waiting for the previous disconnect to finish.
+    if (peripheral == self.pendingReconnectAfterDisconnect && peripheral == self.connectingPeripheral) {
+        self.pendingReconnectAfterDisconnect = nil;
+        [self.centralManager connectPeripheral:peripheral options:nil];
+        return;
+    }
+
+    if (peripheral == self.connectingPeripheral && !wasIntentionalDisconnect) {
         [self failPendingConnectionWithError:error.localizedDescription ?: @"PRINTER_DISCONNECTED"];
     }
     if (peripheral == self.connectedPeripheral) {
