@@ -259,10 +259,9 @@ const BLEPrinter = {
 
   printText: (text: string, opts: PrinterOptions = {}): void => {
     if (Platform.OS === "ios") {
-      const processedText = textPreprocessingIOS(text, false, false);
       RNBLEPrinter.printRawData(
-        processedText.text,
-        processedText.opts,
+        textTo64Buffer(text, opts),
+        { beep: false, cut: false },
         (error: Error) => console.warn(error)
       );
     } else {
@@ -274,14 +273,9 @@ const BLEPrinter = {
 
   printBill: (text: string, opts: PrinterOptions = {}): void => {
     if (Platform.OS === "ios") {
-      const processedText = textPreprocessingIOS(
-        text,
-        opts?.cut ?? true,
-        opts.beep ?? true
-      );
       RNBLEPrinter.printRawData(
-        processedText.text,
-        processedText.opts,
+        billTo64Buffer(text, opts),
+        { beep: false, cut: false },
         (error: Error) => console.warn(error)
       );
     } else {
@@ -343,14 +337,10 @@ const BLEPrinter = {
    */
   printRaw: (text: string): void => {
     if (Platform.OS === "ios") {
-      var processedText = textPreprocessingIOS(text, false, false);
-
       RNBLEPrinter.printRawData(
-        processedText.text,
-        processedText.opts,
-        function (error) {
-          return console.warn(error);
-        }
+        text,
+        { beep: false, cut: false },
+        (error: Error) => console.warn(error)
       );
     } else {
       RNBLEPrinter.printRawData(text, (error: Error) => console.warn(error));
@@ -375,10 +365,9 @@ const BLEPrinter = {
       columnStyle
     );
     if (Platform.OS === "ios") {
-      const processedText = textPreprocessingIOS(result, false, false);
       RNBLEPrinter.printRawData(
-        processedText.text,
-        processedText.opts,
+        textTo64Buffer(result, opts),
+        { beep: false, cut: false },
         (error: Error) => console.warn(error)
       );
     } else {

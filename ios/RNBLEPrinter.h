@@ -2,26 +2,25 @@
 //  RNBLEPrinter.h
 //  RNThermalReceiptPrinter
 //
-//  Created by MTT on 06/10/19.
-//  Copyright © 2019 Facebook. All rights reserved.
+//  Native CoreBluetooth BLE driver for thermal receipt & label printers on iOS/iPadOS.
 //
+
 #pragma once
 #ifndef RNBLEPrinter_h
 #define RNBLEPrinter_h
 
-#if __has_include("RCTBridgeModule.h")
+#if __has_include(<React/RCTBridgeModule.h>)
+#import <React/RCTBridgeModule.h>
+#elif __has_include("RCTBridgeModule.h")
 #import "RCTBridgeModule.h"
 #else
-#import <React/RCTBridgeModule.h>
+#import "React/RCTBridgeModule.h"
 #endif
+
 #import <CoreBluetooth/CoreBluetooth.h>
+#import <UIKit/UIKit.h>
 
-@interface RNBLEPrinter : NSObject <RCTBridgeModule>{
-    NSMutableArray* _printerArray;
-    NSObject* m_printer;
-}
+@interface RNBLEPrinter : NSObject <RCTBridgeModule, CBCentralManagerDelegate, CBPeripheralDelegate>
 @end
-
-
 
 #endif /* RNBLEPrinter_h */

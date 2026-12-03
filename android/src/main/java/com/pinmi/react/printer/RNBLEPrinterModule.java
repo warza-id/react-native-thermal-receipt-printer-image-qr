@@ -15,14 +15,13 @@ import com.pinmi.react.printer.adapter.BLEPrinterAdapter;
 import com.pinmi.react.printer.adapter.BLEPrinterDeviceId;
 import com.pinmi.react.printer.adapter.PrinterAdapter;
 import com.pinmi.react.printer.adapter.PrinterDevice;
-//import com.pinmi.react.printer.adapter.PrinterOption;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Created by xiesubin on 2017/9/22.
  */
-
 public class RNBLEPrinterModule extends ReactContextBaseJavaModule implements RNPrinterModule {
 
     protected ReactApplicationContext reactContext;
@@ -34,63 +33,79 @@ public class RNBLEPrinterModule extends ReactContextBaseJavaModule implements RN
         this.reactContext = reactContext;
     }
 
+    private PrinterAdapter ensureAdapter() {
+        if (this.adapter == null) {
+            this.adapter = BLEPrinterAdapter.getInstance();
+        }
+        return this.adapter;
+    }
 
     @ReactMethod
     @Override
     public void init(Callback successCallback, Callback errorCallback) {
-        this.adapter = BLEPrinterAdapter.getInstance();
-        this.adapter.init(reactContext, successCallback, errorCallback);
+        ensureAdapter().init(reactContext, successCallback, errorCallback);
     }
 
     @ReactMethod
     @Override
     public void closeConn() {
-        if (this.adapter == null) {
-            this.adapter = BLEPrinterAdapter.getInstance();
-        }
-        this.adapter.closeConnectionIfExists();
+        ensureAdapter().closeConnectionIfExists();
     }
 
     @ReactMethod
     @Override
     public void getDeviceList(Callback successCallback, Callback errorCallback) {
-        List<PrinterDevice> printerDevices = adapter.getDeviceList(errorCallback);
-        WritableArray pairedDeviceList = Arguments.createArray();
-        if (printerDevices.size() > 0) {
-            for (PrinterDevice printerDevice : printerDevices) {
-                pairedDeviceList.pushMap(printerDevice.toRNWritableMap());
+        final AtomicBoolean errorInvoked = new AtomicBoolean(false);
+        Callback guardedError = new Callback() {
+            @Override
+            public void invoke(Object... args) {
+                if (errorCallback != null && errorInvoked.compareAndSet(false, true)) {
+                    errorCallback.invoke(args);
+                }
             }
-            successCallback.invoke(pairedDeviceList);
-        } else {
-            errorCallback.invoke("No Device Found");
-        }
-    }
+        };
 
+        List<PrinterDevice> printerDevices = ensureAdapter().getDeviceList(guardedError);
+        if (errorInvoked.get()) {
+            return;
+        }
+        WritableArray pairedDeviceList = Arguments.createArray();
+        for (PrinterDevice printerDevice : printerDevices) {
+            pairedDeviceList.pushMap(printerDevice.toRNWritableMap());
+        }
+        successCallback.invoke(pairedDeviceList);
+    }
 
     @ReactMethod
     @Override
     public void printRawData(String base64Data, Callback errorCallback) {
-        adapter.printRawData(base64Data, errorCallback);
+        ensureAdapter().printRawData(base64Data, errorCallback);
     }
 
     @ReactMethod
     @Override
     public void printImageData(String imageUrl, int imageWidth, int imageHeight, Callback errorCallback) {
         Log.v("imageUrl", imageUrl);
-        adapter.printImageData(imageUrl, imageWidth, imageHeight,errorCallback);
+        ensureAdapter().printImageData(imageUrl, imageWidth, imageHeight, errorCallback);
     }
 
     @ReactMethod
     @Override
     public void printImageBase64(String base64, int imageWidth, int imageHeight, Callback errorCallback) {
-        byte[] decodedString = Base64.decode(base64, Base64.DEFAULT);
-        Bitmap decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
-        adapter.printImageBase64(decodedByte, imageWidth, imageHeight,errorCallback);
+        try {
+            byte[] decodedString = Base64.decode(base64, Base64.DEFAULT);
+            Bitmap decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
+            ensureAdapter().printImageBase64(decodedByte, imageWidth, imageHeight, errorCallback);
+        } catch (Exception e) {
+            if (errorCallback != null) {
+                errorCallback.invoke(e.getMessage() != null ? e.getMessage() : "INVALID_IMAGE_DATA");
+            }
+        }
     }
 
     @ReactMethod
     public void connectPrinter(String innerAddress, Callback successCallback, Callback errorCallback) {
-        adapter.selectDevice(BLEPrinterDeviceId.valueOf(innerAddress), successCallback, errorCallback);
+        ensureAdapter().selectDevice(BLEPrinterDeviceId.valueOf(innerAddress), successCallback, errorCallback);
     }
 
     @Override

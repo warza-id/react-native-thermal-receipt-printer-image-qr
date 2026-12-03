@@ -1,7 +1,10 @@
 {
-  "name": "react-native-thermal-receipt-printer-image-qr",
-  "version": "0.1.12",
-  "description": "Fork of react-native-thermal-receipt-printer. A React Native Library to support USB/BLE/Net printer",
+  "name": "@warza/react-native-thermal-printer",
+  "version": "1.0.0",
+  "description": "Warza fork of react-native-thermal-receipt-printer-image-qr with native CoreBluetooth BLE support for iOS/iPadOS and Android stability fixes",
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "dist/index.js",
   "source": "dist/index.js",
   "scripts": {
@@ -13,7 +16,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/thiendangit/react-native-thermal-receipt-printer-image-qr"
+    "url": "https://github.com/warza-id/react-native-thermal-receipt-printer-image-qr"
   },
   "files": [
     "dist",
@@ -58,7 +61,7 @@
   "peerDependencies": {
     "react-native-ping": "*"
   },
-  "author": "thiendangit",
-  "homepage": "https://github.com/thiendangit/react-native-thermal-receipt-printer-image-qr#readme",
+  "author": "Warza (forked from thiendangit)",
+  "homepage": "https://github.com/warza-id/react-native-thermal-receipt-printer-image-qr#readme",
   "license": "ISC"
 }
